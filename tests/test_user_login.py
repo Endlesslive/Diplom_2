@@ -1,25 +1,38 @@
+import pytest
 import requests
 import allure
 
-@allure.feature("User login")
+
+@allure.feature("User Login")
 class TestUserLogin:
 
     @allure.title("Успешный вход под существующим пользователем")
+    @allure.severity(allure.severity_level.CRITICAL)
     def test_login_existing_user(self, base_url, created_user):
-        user_data, _ = created_user
-        resp = requests.post(
-            f"{base_url}/auth/login",
-            json={"email": user_data["email"], "password": user_data["password"]},
-        )
+        user_data, _, _ = created_user 
+        payload = {
+            "email": user_data["email"],
+            "password": user_data["password"]
+        }
+        resp = requests.post(f"{base_url}/auth/login", json=payload)
+        assert resp.status_code == 200, \
+            f"Ожидался статус 200, получен {resp.status_code}"
         body = resp.json()
-        assert resp.status_code == 200
-        assert body["success"] is True
-        assert "accessToken" in body
+        assert body["success"] is True, "Флаг success должен быть True"
+        assert "accessToken" in body, "В ответе отсутствует accessToken"
+        assert "refreshToken" in body, "В ответе отсутствует refreshToken"
+        assert body["user"]["email"] == user_data["email"], \
+            "Email в ответе не совпадает"
 
     @allure.title("Вход с неверным логином и паролем")
-    def test_login_invalid_credentials(self, base_url):
-        payload = {"email": "nonexistent@example.com", "password": "wrongpass"}
+    @allure.severity(allure.severity_level.NORMAL)
+    def test_login_with_invalid_credentials(self, base_url):
+        payload = {
+            "email": "nonexistent@example.com",
+            "password": "wrongpassword123"
+        }
         resp = requests.post(f"{base_url}/auth/login", json=payload)
+        assert resp.status_code == 401, \
+            f"Для неверных данных ожидался статус 401, получен {resp.status_code}"
         body = resp.json()
-        assert resp.status_code == 401 or resp.status_code == 404
-        assert body["success"] is False
+        assert body["success"] is False, "Флаг success должен быть False"
